@@ -5,11 +5,6 @@ extends Node
 
 const CAR_COUNT := 18
 const ACTIVE_RADIUS := 180.0   # дальше этого прохожие «спят» и не рисуются
-const CAR_COLORS := [
-	Color(0.75, 0.08, 0.08), Color(0.1, 0.25, 0.7), Color(0.9, 0.9, 0.88),
-	Color(0.1, 0.1, 0.1), Color(0.95, 0.75, 0.1), Color(0.15, 0.5, 0.3),
-	Color(0.5, 0.52, 0.55), Color(0.4, 0.15, 0.1), Color(0.85, 0.45, 0.1),
-]
 
 var player: Player
 var city: Node
@@ -78,7 +73,6 @@ func _spawn_pedestrians() -> void:
 
 func _spawn_car(far_from_player: bool) -> void:
 	var car := Car.new()
-	car.body_color = CAR_COLORS[_rng.randi() % CAR_COLORS.size()]
 	add_child(car)
 	if not _place_on_road(car, far_from_player):
 		car.queue_free()

@@ -6,7 +6,8 @@ extends VehicleBody3D
 const LANE_OFFSET := 3.5    # центр правой полосы от оси дороги
 const AI_SPEED := 11.0      # ~40 км/ч
 
-@export var body_color := Color(0.75, 0.1, 0.1)
+@export var car_type := ""                   # "" — случайный: sedan, hatchback, suv, pickup, sports, van, taxi, police
+@export var body_color := Color(0, 0, 0, 0)  # прозрачный — случайный цвет из палитры
 @export var engine_power := 6000.0
 @export var max_speed_kmh := 170.0
 @export var brake_power := 30.0
@@ -14,6 +15,7 @@ const AI_SPEED := 11.0      # ~40 км/ч
 
 var driver: Node3D = null
 var ai_enabled := false
+var spec: Dictionary = {}
 
 var _rear_wheels: Array[VehicleWheel3D] = []
 var _engine_sound: AudioStreamPlayer3D
@@ -34,13 +36,21 @@ var _honk_cooldown := 0.0
 
 func _ready() -> void:
 	add_to_group("cars")
-	mass = 1200.0
+	var tex := get_tree().get_first_node_in_group("textures") as TextureBank
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	spec = CarModel.make_spec(car_type, body_color, rng)
+	car_type = spec["kind"]
+	mass = spec["mass"]
+	engine_power = spec["power"]
+	max_speed_kmh = spec["vmax"]
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.1, 0.1)   # низкий центр масс: реже переворачивается
-	_build_body()
-	for x in [0.85, -0.85]:
-		_add_wheel(Vector3(x, 0.5, 1.35), true)
-		_rear_wheels.append(_add_wheel(Vector3(x, 0.5, -1.35), false))
+	CarModel.build(self, spec, tex, rng)
+	for w in CarModel.wheel_positions(spec):
+		var wheel := _add_wheel(w[0], w[1], tex, w[2])
+		if not w[1]:
+			_rear_wheels.append(wheel)
 	var bank := get_tree().get_first_node_in_group("sound_bank") as SoundBank
 	if bank:
 		_engine_sound = AudioStreamPlayer3D.new()
@@ -254,74 +264,23 @@ func _update_engine_sound(speed_kmh: float, throttle: float, base_db: float, del
 	_engine_sound.volume_db = lerpf(_engine_sound.volume_db, base_db + throttle * 6.0, k)
 
 
-# --- Внешний вид ---------------------------------------------------------------
+# --- Колёса ----------------------------------------------------------------------
+# Кузов, стёкла, фары и прочее строит CarModel (car_model.gd).
 
-func _build_body() -> void:
-	_add_box_collision(Vector3(1.8, 0.7, 4.2), Vector3(0, 0.75, 0))
-	_add_box_collision(Vector3(1.6, 0.55, 2.0), Vector3(0, 1.37, -0.2))
-	_add_box_mesh(Vector3(1.8, 0.7, 4.2), Vector3(0, 0.75, 0), _mat(body_color, 0.3))
-	_add_box_mesh(Vector3(1.6, 0.55, 2.0), Vector3(0, 1.37, -0.2), _mat(Color(0.1, 0.12, 0.15), 0.1))
-	# Фары и стопы
-	var head := _mat(Color(1, 0.95, 0.8), 0.2, Color(1, 0.95, 0.8))
-	var tail := _mat(Color(0.8, 0.05, 0.05), 0.2, Color(1, 0.1, 0.1))
-	for x in [0.6, -0.6]:
-		_add_box_mesh(Vector3(0.4, 0.15, 0.05), Vector3(x, 0.85, 2.11), head)
-		_add_box_mesh(Vector3(0.4, 0.15, 0.05), Vector3(x, 0.85, -2.11), tail)
-
-
-func _add_wheel(pos: Vector3, front: bool) -> VehicleWheel3D:
+func _add_wheel(pos: Vector3, front: bool, tex: TextureBank, side: float) -> VehicleWheel3D:
 	var w := VehicleWheel3D.new()
 	w.position = pos
 	w.use_as_steering = front
 	w.use_as_traction = not front     # задний привод: можно дрифтить
-	w.wheel_radius = 0.38
+	w.wheel_radius = spec["radius"]
 	w.wheel_rest_length = 0.3
 	w.suspension_travel = 0.25
 	w.suspension_stiffness = 40.0
-	w.suspension_max_force = 15000.0
+	w.suspension_max_force = 15000.0 * mass / 1200.0
 	w.damping_compression = 2.0
 	w.damping_relaxation = 2.5
 	w.wheel_friction_slip = 3.2 if front else 2.8
 	w.wheel_roll_influence = 0.1
-	var mesh := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.38
-	cyl.bottom_radius = 0.38
-	cyl.height = 0.26
-	mesh.mesh = cyl
-	mesh.rotation_degrees.z = 90
-	mesh.material_override = _mat(Color(0.05, 0.05, 0.05), 0.9)
-	w.add_child(mesh)
+	CarModel.build_wheel(w, spec, tex, side)
 	add_child(w)
 	return w
-
-
-func _add_box_collision(size: Vector3, pos: Vector3) -> void:
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	col.shape = shape
-	col.position = pos
-	add_child(col)
-
-
-func _add_box_mesh(size: Vector3, pos: Vector3, mat: Material) -> void:
-	var mesh := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mesh.mesh = bm
-	mesh.position = pos
-	mesh.material_override = mat
-	add_child(mesh)
-
-
-func _mat(color: Color, roughness: float, emission := Color.BLACK) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	m.metallic = 0.3 if roughness < 0.5 else 0.0
-	if emission != Color.BLACK:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = 2.0
-	return m

@@ -23,7 +23,8 @@
 - `scenes/main.tscn` — главная сцена
 - `scripts/main.gd` — построение города, света, спавн
 - `scripts/player.gd` — Лео: движение, камера, посадка в машину
-- `scripts/car.gd` — физика машины
+- `scripts/car.gd` — физика машины, управление игроком и ИИ-водитель
+- `scripts/car_model.gd` — внешний вид машин: 6 кузовов + такси и полиция, диски, номера, палитра
 - `scripts/hud.gd` — интерфейс: телефон, субтитры, спидометр
 - `scripts/mission_manager.gd` — звонки и миссии
 - `scripts/minimap.gd`, `scripts/map_view.gd` — круглая миникарта

@@ -10,10 +10,6 @@ const FLOOR_H := 3.2     # высота этажа (совпадает с тек
 const BAY_W := 3.0       # ширина окна-пролёта (совпадает с текстурой фасада)
 
 const ROAD_LINE := Color(0.85, 0.7, 0.15)
-const PARKED_COLORS := [
-	Color(0.75, 0.08, 0.08), Color(0.1, 0.25, 0.7), Color(0.9, 0.9, 0.88),
-	Color(0.1, 0.1, 0.1), Color(0.95, 0.75, 0.1), Color(0.15, 0.5, 0.3),
-]
 
 # Данные для миникарты, навигатора, трафика и звуков (координаты X/Z мира)
 var map_block := BLOCK
@@ -56,15 +52,15 @@ func _ready() -> void:
 
 	# Припаркованные машины у обочины: позиция и поворот (0 = смотрит на +Z)
 	var spots := [
-		[Vector3(-6.2, 1, 16), 0.0],
-		[Vector3(6.2, 1, 26), PI],
-		[Vector3(16, 1, -6.2), PI / 2],
-		[Vector3(66.2, 1, 30), 0.0],
-		[Vector3(-66.2, 1, -30), PI],
-		[Vector3(30, 1, -66.2), PI / 2],
+		[Vector3(-6.2, 1, 16), 0.0, "sports"],
+		[Vector3(6.2, 1, 26), PI, "taxi"],
+		[Vector3(16, 1, -6.2), PI / 2, "suv"],
+		[Vector3(66.2, 1, 30), 0.0, "pickup"],
+		[Vector3(-66.2, 1, -30), PI, "van"],
+		[Vector3(30, 1, -66.2), PI / 2, "police"],
 	]
 	for i in spots.size():
-		_spawn_car(spots[i][0], spots[i][1], PARKED_COLORS[i % PARKED_COLORS.size()])
+		_spawn_car(spots[i][0], spots[i][1], spots[i][2])
 
 	var traffic := TrafficManager.new()
 	traffic.player = player
@@ -397,9 +393,9 @@ func _ramp(pos: Vector3, yaw: float) -> void:
 	add_child(body)
 
 
-func _spawn_car(pos: Vector3, yaw: float, color: Color) -> void:
+func _spawn_car(pos: Vector3, yaw: float, kind: String) -> void:
 	var car := Car.new()
-	car.body_color = color
+	car.car_type = kind
 	car.position = pos
 	car.rotation.y = yaw
 	add_child(car)

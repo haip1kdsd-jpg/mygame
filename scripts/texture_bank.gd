@@ -16,6 +16,54 @@ var hairs: Array = []
 var shoes: Array = []
 var leather: StandardMaterial3D
 
+# Машины
+var car_flake: Texture2D            # «зерно» металлика для краски
+var car_glass: StandardMaterial3D
+var car_tire: StandardMaterial3D
+var car_rims: Array = []            # 0 серебро 5 спиц, 1 много спиц, 2 штампованный, 3 спорт с суппортом
+var car_grille: StandardMaterial3D
+var car_plastic: StandardMaterial3D
+var car_chrome: StandardMaterial3D
+var car_well: StandardMaterial3D
+var car_headlight: StandardMaterial3D
+var car_taillight: StandardMaterial3D
+var car_plates: Array = []
+var taxi_checker: StandardMaterial3D
+var taxi_sign: StandardMaterial3D
+var police_door: StandardMaterial3D
+var police_red: StandardMaterial3D
+var police_blue: StandardMaterial3D
+
+# Пиксельный шрифт 5×7 для номеров и надписей
+const FONT := {
+	"0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+	"1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+	"2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+	"3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+	"4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+	"5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+	"6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+	"7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+	"8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+	"9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+	"C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+	"E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+	"H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
+	"K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+	"L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+	"M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+	"O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+	"P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+	"R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+	"S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+	"T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+	"X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+	"Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+}
+
 var _rng := RandomNumberGenerator.new()
 
 
@@ -31,6 +79,7 @@ func _ready() -> void:
 	for style in 5:
 		facades.append(_facade_mat(style))
 	_build_people()
+	_build_car_parts()
 
 
 ## Случайная внешность прохожего.
@@ -288,6 +337,186 @@ func _cloth(img: Image) -> StandardMaterial3D:
 	m.roughness = 0.85
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(4, 4, 4)
+	return m
+
+
+# --- Машины --------------------------------------------------------------------
+
+func _build_car_parts() -> void:
+	car_flake = _tex(_grain_img(Color(1, 1, 1), 0.06, 64))
+
+	car_glass = StandardMaterial3D.new()
+	car_glass.albedo_color = Color(0.05, 0.07, 0.09)
+	car_glass.metallic = 0.3
+	car_glass.roughness = 0.04
+	car_glass.metallic_specular = 0.9
+
+	car_tire = _solid(Color(0.06, 0.06, 0.065), 0.9)
+	car_plastic = _solid(Color(0.07, 0.07, 0.08), 0.7)
+	car_well = _solid(Color(0.02, 0.02, 0.02), 1.0)
+	car_chrome = _solid(Color(0.85, 0.86, 0.88), 0.12)
+	car_chrome.metallic = 1.0
+
+	for style in 4:
+		var rim := StandardMaterial3D.new()
+		rim.albedo_texture = _tex(_rim_img(style))
+		rim.metallic = 0.85 if style != 2 else 0.4
+		rim.roughness = 0.3
+		rim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		rim.alpha_scissor_threshold = 0.5
+		car_rims.append(rim)
+
+	var grille := _new_img(64, 32)
+	for y in 32:
+		for x in 64:
+			var v := 0.25 if y % 6 < 2 else 0.04
+			if x < 2 or x > 61 or y < 2 or y > 29:
+				v = 0.5   # хромированная рамка
+			grille.set_pixel(x, y, Color(v, v, v * 1.05))
+	car_grille = StandardMaterial3D.new()
+	car_grille.albedo_texture = _tex(grille)
+	car_grille.metallic = 0.6
+	car_grille.roughness = 0.35
+
+	var head := _new_img(64, 32)
+	head.fill(Color(0.75, 0.78, 0.82))
+	for cx in [18, 46]:
+		_ellipse(head, cx, 16, 11, 11, Color(0.55, 0.58, 0.62))
+		_ellipse(head, cx, 16, 6, 6, Color(1, 0.98, 0.92))
+	car_headlight = StandardMaterial3D.new()
+	car_headlight.albedo_texture = _tex(head)
+	car_headlight.emission_enabled = true
+	car_headlight.emission = Color(1, 0.96, 0.85)
+	car_headlight.emission_energy_multiplier = 0.6
+	car_headlight.roughness = 0.08
+	car_headlight.metallic = 0.4
+
+	var tail := _new_img(64, 32)
+	for y in 32:
+		for x in 64:
+			var c := Color(0.75, 0.05, 0.04) if (x / 8) % 2 == 0 else Color(0.6, 0.03, 0.03)
+			if x > 48:
+				c = Color(0.85, 0.85, 0.85)   # белый фонарь заднего хода
+			tail.set_pixel(x, y, c)
+	car_taillight = StandardMaterial3D.new()
+	car_taillight.albedo_texture = _tex(tail)
+	car_taillight.emission_enabled = true
+	car_taillight.emission = Color(0.9, 0.05, 0.03)
+	car_taillight.emission_energy_multiplier = 0.5
+	car_taillight.roughness = 0.1
+
+	# Номера Ривьера-Бэй: синяя полоса «RB» и случайный номер вида A123BC
+	var letters := "ABCEHKMOPTXY"
+	for i in 12:
+		var text := letters[_rng.randi() % letters.length()]
+		for d in 3:
+			text += str(_rng.randi() % 10)
+		for d in 2:
+			text += letters[_rng.randi() % letters.length()]
+		var plate := _new_img(192, 48)
+		plate.fill(Color(0.95, 0.95, 0.93))
+		plate.fill_rect(Rect2i(0, 0, 192, 3), Color(0.1, 0.1, 0.1))
+		plate.fill_rect(Rect2i(0, 45, 192, 3), Color(0.1, 0.1, 0.1))
+		plate.fill_rect(Rect2i(0, 0, 3, 48), Color(0.1, 0.1, 0.1))
+		plate.fill_rect(Rect2i(189, 0, 3, 48), Color(0.1, 0.1, 0.1))
+		plate.fill_rect(Rect2i(3, 3, 22, 42), Color(0.1, 0.25, 0.65))
+		_draw_text(plate, "RB", 4, 18, 2, Color.WHITE)
+		_draw_text(plate, text, 32, 10, 4, Color(0.08, 0.08, 0.1))
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _tex(plate)
+		m.roughness = 0.4
+		car_plates.append(m)
+
+	# Такси: шашечки и световой короб «TAXI»
+	var checker := _new_img(64, 16)
+	for y in 16:
+		for x in 64:
+			var black := ((x / 8) + (y / 8)) % 2 == 0
+			checker.set_pixel(x, y, Color(0.05, 0.05, 0.05) if black else Color(0.95, 0.95, 0.92))
+	taxi_checker = StandardMaterial3D.new()
+	taxi_checker.albedo_texture = _tex(checker)
+	taxi_checker.roughness = 0.4
+	taxi_checker.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+
+	var sign_img := _new_img(128, 40)
+	sign_img.fill(Color(1.0, 0.85, 0.2))
+	_draw_text(sign_img, "TAXI", 18, 6, 4, Color(0.05, 0.05, 0.05))
+	taxi_sign = StandardMaterial3D.new()
+	taxi_sign.albedo_texture = _tex(sign_img)
+	taxi_sign.emission_enabled = true
+	taxi_sign.emission_texture = taxi_sign.albedo_texture
+	taxi_sign.emission_energy_multiplier = 0.5
+
+	# Полиция: белая дверь с надписью и синей полосой, мигалка
+	var door := _new_img(256, 64)
+	door.fill(Color(0.95, 0.95, 0.95))
+	door.fill_rect(Rect2i(0, 52, 256, 12), Color(0.1, 0.25, 0.7))
+	_draw_text(door, "POLICE", 40, 10, 5, Color(0.1, 0.2, 0.6))
+	police_door = StandardMaterial3D.new()
+	police_door.albedo_texture = _tex(door)
+	police_door.roughness = 0.3
+	police_red = _solid(Color(0.9, 0.05, 0.05), 0.2)
+	police_red.emission_enabled = true
+	police_red.emission = Color(1, 0.1, 0.1)
+	police_red.emission_energy_multiplier = 1.5
+	police_blue = _solid(Color(0.05, 0.15, 0.9), 0.2)
+	police_blue.emission_enabled = true
+	police_blue.emission = Color(0.1, 0.3, 1)
+	police_blue.emission_energy_multiplier = 1.5
+
+
+func _rim_img(style: int) -> Image:
+	var img := _new_img(128, 128)
+	img.fill(Color(0, 0, 0, 0))
+	var metal: Color = [Color(0.78, 0.79, 0.8), Color(0.7, 0.71, 0.73),
+			Color(0.14, 0.14, 0.15), Color(0.22, 0.22, 0.24)][style]
+	var spokes: int = [5, 10, 0, 6][style]
+	for y in 128:
+		for x in 128:
+			var d := Vector2(x - 63.5, y - 63.5)
+			var r := d.length() / 63.5
+			if r > 1.0:
+				continue
+			var a := atan2(d.y, d.x)
+			var c := Color(0.07, 0.07, 0.08)   # глубина диска
+			if r > 0.86:
+				c = _shade(metal, 1.15 - (r - 0.86) * 2.0)   # обод
+			elif r < 0.2:
+				c = metal
+				if r > 0.1 and r < 0.15 and fposmod(a / TAU * 5.0, 1.0) < 0.3:
+					c = _shade(metal, 0.5)   # гайки
+			elif spokes == 0:
+				c = _shade(metal, 0.9)
+				if absf(r - 0.55) < 0.09 and fposmod(a / TAU * 8.0, 1.0) < 0.35:
+					c = Color(0.05, 0.05, 0.05)   # отверстия
+			else:
+				var k := fposmod(a / TAU * spokes, 1.0)
+				var w := (0.16 if spokes <= 6 else 0.11) * (1.3 - r * 0.5)
+				if k < w or k > 1.0 - w:
+					c = _shade(metal, 0.95 + 0.15 * (1.0 - r))
+				elif style == 3 and r > 0.5 and r < 0.8 and a > -0.7 and a < 0.3:
+					c = Color(0.8, 0.08, 0.05)   # красный суппорт
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
+	return img
+
+
+func _draw_text(img: Image, text: String, x: int, y: int, scale: int, c: Color) -> void:
+	var cx := x
+	for ch in text:
+		if FONT.has(ch):
+			var rows: Array = FONT[ch]
+			for ry in 7:
+				var row: String = rows[ry]
+				for rx in 5:
+					if row[rx] == "1":
+						img.fill_rect(Rect2i(cx + rx * scale, y + ry * scale, scale, scale), c)
+		cx += 6 * scale
+
+
+func _solid(c: Color, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
 	return m
 
 
